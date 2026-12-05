@@ -1,0 +1,11 @@
+{
+  "chainId": 10143,
+  "deployer": "0x7d97b2f046eba341a8bc8a0cd0179cd724e9017b",
+  "batchBlocks": 40,
+  "base": "0x5445b19bbcc3cbdc71254344ca7d316c6e3ccee1",
+  "quote": "0xaa2169778afc8f7df8a748d259cecba4015c45e8",
+  "auction": "0x683a3590a6f072b903d735b2c5376f9daed8fe6c",
+  "amm": "0xb47356434395f32d87c41224e7ea49487ff67ea3",
+  "deployBlock": 85503361,
+  "measuredBlockTimeMs": 294
+}

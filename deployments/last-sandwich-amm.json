@@ -1,0 +1,30 @@
+{
+  "at": "2026-12-05T11:05:52.269Z",
+  "victimIn": "1000.00",
+  "expectedBase": "990.0990",
+  "victimGot": "980.3201",
+  "victimLossBase": "9.7789",
+  "victimLossUsd": "9.88",
+  "botProfitUsd": "9.97",
+  "sync": true,
+  "txs": [
+    {
+      "hash": "0xa9ee77fd8378f45600ddeba03a6342fcb8d9b6712785900c5eef1a2add25fedc",
+      "block": 85505857,
+      "ms": 517,
+      "url": "https://testnet.monadscan.com/tx/0xa9ee77fd8378f45600ddeba03a6342fcb8d9b6712785900c5eef1a2add25fedc"
+    },
+    {
+      "hash": "0xc7f1f826d44633ccfce2379a0e19bea0eec18d0f7319ac1b6935093fbea26c17",
+      "block": 85505859,
+      "ms": 205,
+      "url": "https://testnet.monadscan.com/tx/0xc7f1f826d44633ccfce2379a0e19bea0eec18d0f7319ac1b6935093fbea26c17"
+    },
+    {
+      "hash": "0xf8586a883bfcfdb73ddd99f9d257c517cec191401fad0778dc9ff30017d64383",
+      "block": 85505861,
+      "ms": 326,
+      "url": "https://testnet.monadscan.com/tx/0xf8586a883bfcfdb73ddd99f9d257c517cec191401fad0778dc9ff30017d64383"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+!.env.example
+artifacts/
+cache/
+types/
+coverage/
+ignition/deployments/chain-31337/
+web/node_modules/
+web/dist/
+.accounts.local.json
+*.tsbuildinfo
