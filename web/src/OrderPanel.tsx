@@ -74,7 +74,7 @@ export default function OrderPanel({ batch, block }: { batch: number | null; blo
   const faucet = () =>
     run(async () => {
       await send("tMON mint", D.base, ABI.token, "mint", [me, parseEther("1000")]);
-      await send("tUSD mint", D.quote, ABI.token, "mint", [me, parseEther("1000")]);
+      await send("USD mint", D.quote, ABI.token, "mint", [me, parseEther("1000")]);
     });
 
   const place = () =>
@@ -143,8 +143,8 @@ export default function OrderPanel({ batch, block }: { batch: number | null; blo
             </button>
           </div>
           <div className="col">
-            <div className="fine">Cüzdan: <span className="mono">{bals ? `${bals.wBase.toFixed(2)} tMON · ${bals.wQuote.toFixed(2)} tUSD` : "…"}</span></div>
-            <div className="fine">Kalkan bakiyesi: <span className="mono">{bals ? `${bals.iBase.toFixed(2)} tMON · ${bals.iQuote.toFixed(2)} tUSD` : "…"}</span></div>
+            <div className="fine">Cüzdan: <span className="mono">{bals ? `${bals.wBase.toFixed(2)} tMON · ${bals.wQuote.toFixed(2)} USD` : "…"}</span></div>
+            <div className="fine">Kalkan bakiyesi: <span className="mono">{bals ? `${bals.iBase.toFixed(2)} tMON · ${bals.iQuote.toFixed(2)} USD` : "…"}</span></div>
             <div className="row-btns">
               <button disabled={!!busy} onClick={faucet}>Test token al</button>
               <button disabled={!!busy} onClick={withdrawAll}>Bakiyeyi çek</button>

@@ -188,3 +188,11 @@ button.primary { background: var(--purple); border-color: var(--purple); font-we
 .basket-foot { font-size: 12px; color: var(--muted); margin-top: 12px; line-height: 1.5; }
 .basket-foot b { color: var(--text); }
 @media (max-width: 700px) { .seq { grid-template-columns: 1fr; } .basket-row { grid-template-columns: 1fr; } .gap-row { grid-template-columns: 110px 1fr 60px; } }
+
+/* ───── v4: scenario sliders ───── */
+.sliders { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin: 4px 0 10px; display: flex; flex-direction: column; gap: 10px; }
+.sliders-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--purple); font-weight: 700; }
+.slider { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.slider span { display: flex; justify-content: space-between; }
+.slider b { color: var(--text); }
+.slider input[type="range"] { width: 100%; accent-color: var(--purple); padding: 0; border: none; background: transparent; }

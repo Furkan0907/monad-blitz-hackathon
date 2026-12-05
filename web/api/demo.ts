@@ -165,44 +165,81 @@ function isqrt(n: bigint) {
   return x;
 }
 
-async function runAmm() {
+const clamp = (x: number, lo: number, hi: number) => (Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : lo);
+
+async function runAmm(victimUsd: number, botUsd: number, slipPct: number) {
   const bot = actor("bot", "BOT_KEY");
   const victim = actor("kurban", "VICTIM_KEY");
   const maker = actor("arbitrajcı", "MAKER_KEY");
   await Promise.all([bot.warm(), victim.warm(), maker.warm()]);
-  const VICTIM_IN = parseEther("1000");
-  const BOT_IN = parseEther("500");
-  const expected = await read<bigint>(D.amm, ABI.amm, "quoteBuy", [VICTIM_IN]);
-  const minOut = (expected * 98n) / 100n;
+  const VICTIM_IN = parseEther(String(Math.round(victimUsd)));
+  const slipBps = BigInt(Math.round(slipPct * 100));
+  const rb0 = await read<bigint>(D.amm, ABI.amm, "reserveBase");
+  const rq0 = await read<bigint>(D.amm, ABI.amm, "reserveQuote");
+  const expected = (rb0 * VICTIM_IN) / (rq0 + VICTIM_IN);
+  const minOut = (expected * (10000n - slipBps)) / 10000n;
 
-  const s1 = await bot.send(D.amm, ABI.amm, "buyBase", [BOT_IN, 0n], "Bot önden alır (500 tUSD)");
-  const botGot = events(s1.receipt, ABI.amm, "Swap")[0].amountOut as bigint;
-  const s2 = await victim.send(D.amm, ABI.amm, "buyBase", [VICTIM_IN, minOut], "Kurban alır (1000 tUSD, %2 slippage)");
+  // A real bot sizes the attack so the victim's slippage check still passes; cap the requested size.
+  const victimOutAfter = (q: bigint) => {
+    const out = (rb0 * q) / (rq0 + q);
+    return ((rb0 - out) * VICTIM_IN) / (rq0 + q + VICTIM_IN);
+  };
+  const requested = parseEther(String(Math.round(botUsd)));
+  let botIn = requested;
+  if (botIn > 0n && victimOutAfter(botIn) < minOut) {
+    let lo = 0n;
+    let hi = botIn;
+    for (let i = 0; i < 60; i++) {
+      const mid = (lo + hi) / 2n;
+      if (victimOutAfter(mid) >= minOut) lo = mid;
+      else hi = mid;
+    }
+    botIn = (lo * 999n) / 1000n;
+  }
+  const capped = botIn < requested;
+  const steps: Step[] = [];
+  let botGot = 0n;
+  let botBack = 0n;
+  if (botIn > parseEther("1")) {
+    const s1 = await bot.send(D.amm, ABI.amm, "buyBase", [botIn, 0n], `Bot önden alır (${num(botIn).toFixed(0)} USD)`);
+    botGot = events(s1.receipt, ABI.amm, "Swap")[0].amountOut as bigint;
+    steps.push(s1.step);
+  } else botIn = 0n;
+  const s2 = await victim.send(D.amm, ABI.amm, "buyBase", [VICTIM_IN, minOut], `Kurban alır (${victimUsd.toFixed(0)} USD, %${slipPct} slippage)`);
   const victimGot = events(s2.receipt, ABI.amm, "Swap")[0].amountOut as bigint;
-  const s3 = await bot.send(D.amm, ABI.amm, "sellBase", [botGot, 0n], "Bot arkadan satar");
-  const botBack = events(s3.receipt, ABI.amm, "Swap")[0].amountOut as bigint;
+  steps.push(s2.step);
+  if (botGot > 0n) {
+    const s3 = await bot.send(D.amm, ABI.amm, "sellBase", [botGot, 0n], "Bot arkadan satar");
+    botBack = events(s3.receipt, ABI.amm, "Swap")[0].amountOut as bigint;
+    steps.push(s3.step);
+  }
 
   // arbitrageur restores $1.00 so every visitor sees the same starting point (not part of the attack)
   const rb = await read<bigint>(D.amm, ABI.amm, "reserveBase");
   const rq = await read<bigint>(D.amm, ABI.amm, "reserveQuote");
   const target = isqrt(rb * rq);
   if (target > rb + parseEther("0.01")) await maker.send(D.amm, ABI.amm, "sellBase", [target - rb, 0n], "arbitraj");
+  else if (rb > target + parseEther("0.01")) await maker.send(D.amm, ABI.amm, "buyBase", [target - rq, 0n], "arbitraj");
 
-  const lossBase = expected - victimGot;
+  const lossBase = expected > victimGot ? expected - victimGot : 0n;
   return {
-    steps: [s1.step, s2.step, s3.step],
+    steps,
+    victimIn: victimUsd,
+    botIn: num(botIn),
+    botCapped: capped,
+    slipPct,
     expectedBase: num(expected),
     victimGot: num(victimGot),
     avgNoAttack: num((VICTIM_IN * E18) / expected),
     avgWithAttack: num((VICTIM_IN * E18) / victimGot),
     victimLossUsd: num((lossBase * VICTIM_IN) / expected),
-    botProfitUsd: num(botBack - BOT_IN),
+    botProfitUsd: num(botBack - botIn),
   };
 }
 
 const tick = (p: number) => Math.round((p - 0.9) * 100);
 
-async function runPlace() {
+async function runPlace(victimAmt: number, victimLimit: number) {
   const bot = actor("bot", "BOT_KEY");
   const victim = actor("kurban", "VICTIM_KEY");
   const maker = actor("maker", "MAKER_KEY");
@@ -217,7 +254,7 @@ async function runPlace() {
   const prepared = await Promise.all([
     P(bot, true, 1.02, "500", "Bot: AL 500 (≤ $1.02) — 'önden alım'"),
     P(bot, false, 1.0, "500", "Bot: SAT 500 (≥ $1.00) — 'arkadan satım'"),
-    P(victim, true, 1.02, "990", "Kurban: AL 990 (≤ $1.02)"),
+    P(victim, true, victimLimit, String(Math.round(victimAmt)), `Kurban: AL ${Math.round(victimAmt)} (≤ $${victimLimit.toFixed(2)})`),
     P(maker, false, 1.0, "3000", "Piyasa yapıcı: SAT 3000 (≥ $1.00)"),
   ]);
   const signed = [
@@ -306,8 +343,9 @@ export async function GET(request: Request) {
   const action = url.searchParams.get("action");
   try {
     let body: unknown;
-    if (action === "amm") body = await runAmm();
-    else if (action === "place") body = await runPlace();
+    const q = (k: string, d: number) => Number(url.searchParams.get(k) ?? d);
+    if (action === "amm") body = await runAmm(clamp(q("victim", 1000), 100, 5000), clamp(q("bot", 500), 0, 2000), clamp(q("slip", 2), 0.5, 5));
+    else if (action === "place") body = await runPlace(clamp(q("victim", 990), 100, 3000), Math.round(clamp(q("limit", 1.02), 0.95, 1.05) * 100) / 100);
     else if (action === "finish") body = await runFinish(BigInt(url.searchParams.get("batch") ?? "0"));
     else return Response.json({ error: "action=amm|place|finish" }, { status: 400 });
     return Response.json(body, { headers: { "cache-control": "no-store" } });

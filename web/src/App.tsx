@@ -7,7 +7,7 @@ const VISION = "https://testnet.monadvision.com";
 const short = (h: string) => `${h.slice(0, 8)}…${h.slice(-6)}`;
 
 type Step = { who: string; label: string; hash: string; url: string; block: number; ms: number; sync: boolean };
-type AmmRes = { steps: Step[]; expectedBase: number; victimGot: number; avgNoAttack: number; avgWithAttack: number; victimLossUsd: number; botProfitUsd: number };
+type AmmRes = { steps: Step[]; victimIn: number; botIn: number; botCapped: boolean; slipPct: number; expectedBase: number; victimGot: number; avgNoAttack: number; avgWithAttack: number; victimLossUsd: number; botProfitUsd: number };
 type PlaceRes = { batch: number; endBlock: number; sameBatch: boolean; steps: Step[] };
 type FinishRes = { batch: number; price: number; volume: number; victimGot: number | null; victimPaid: number | null; botPnlUsd: number; steps: Step[] };
 type Live = { block: number; batch: number; buys: number[]; sells: number[]; ammPrice: number };
@@ -98,6 +98,15 @@ function TxList({ steps }: { steps: Step[] }) {
   );
 }
 
+function Slider({ label, value, min, max, step, fmt, onChange, disabled }: { label: string; value: number; min: number; max: number; step: number; fmt: (v: number) => string; onChange: (v: number) => void; disabled?: boolean }) {
+  return (
+    <label className="slider">
+      <span>{label} <b className="mono">{fmt(value)}</b></span>
+      <input type="range" min={min} max={max} step={step} value={value} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))} />
+    </label>
+  );
+}
+
 // ───────── story visuals ─────────
 function SequenceViz({ active, res }: { active: number; res: AmmRes | null }) {
   const fair = res?.avgNoAttack ?? 1.01;
@@ -143,10 +152,10 @@ function SequenceViz({ active, res }: { active: number; res: AmmRes | null }) {
   );
 }
 
-function BasketViz({ placed, res }: { placed: PlaceRes | null; res: FinishRes | null }) {
+function BasketViz({ placed, res, victimAmt, victimLim }: { placed: PlaceRes | null; res: FinishRes | null; victimAmt: number; victimLim: number }) {
   const chips = [
     { t: "🤖 Bot AL 500", cls: "buy" },
-    { t: "🙂 Kurban AL 990", cls: "buy" },
+    { t: `🙂 Kurban AL ${victimAmt} ≤${fmtUsd(victimLim)}`, cls: "buy" },
     { t: "🏦 Maker SAT 3000", cls: "sell" },
     { t: "🤖 Bot SAT 500", cls: "sell" },
   ];
@@ -189,13 +198,16 @@ function AmmStage({ onResult }: { onResult: (r: AmmRes) => void }) {
   const [shown, setShown] = useState<Step[]>([]);
   const [res, setRes] = useState<AmmRes | null>(null);
   const [err, setErr] = useState("");
+  const [vIn, setVIn] = useState(1000);
+  const [bIn, setBIn] = useState(500);
+  const [slip, setSlip] = useState(2);
 
   async function run() {
     setState("running");
     setShown([]);
     setRes(null);
     try {
-      const r = await api<AmmRes>("action=amm");
+      const r = await api<AmmRes>(`action=amm&victim=${vIn}&bot=${bIn}&slip=${slip}`);
       for (const s of r.steps) {
         setShown((x) => [...x, s]);
         await wait(700);
@@ -214,9 +226,15 @@ function AmmStage({ onResult }: { onResult: (r: AmmRes) => void }) {
       <div className="stage-text">
         <h2>Kalkan KAPALI · normal AMM</h2>
         <p>
-          İşlemler <b>sırayla</b> yürür. Bot, kurbanın 1000 tUSD'lik alımını görür, <b>önüne</b> bir alım, <b>arkasına</b> bir satım koyar.
+          İşlemler <b>sırayla</b> yürür. Bot, kurbanın {vIn} USD'lik alımını görür, <b>önüne</b> bir alım, <b>arkasına</b> bir satım koyar.
           Kurban şişirilmiş fiyattan alır, fark botun cebine gider.
         </p>
+        <div className="sliders">
+          <div className="sliders-title">Senaryoyu sen kur</div>
+          <Slider label="Kurbanın takası" value={vIn} min={100} max={5000} step={100} fmt={(v) => `${v} USD`} onChange={setVIn} disabled={state === "running"} />
+          <Slider label="Kurbanın slippage toleransı" value={slip} min={0.5} max={5} step={0.5} fmt={(v) => `%${v}`} onChange={setSlip} disabled={state === "running"} />
+          <Slider label="Botun saldırı büyüklüğü" value={bIn} min={0} max={2000} step={100} fmt={(v) => (v === 0 ? "saldırı yok" : `${v} USD`)} onChange={setBIn} disabled={state === "running"} />
+        </div>
         <button className="run red" disabled={state === "running"} onClick={run}>
           {state === "running" ? "Testnet'te işlemler gönderiliyor…" : "▶ Sandviç saldırısını çalıştır"}
         </button>
@@ -243,6 +261,8 @@ function AmmStage({ onResult }: { onResult: (r: AmmRes) => void }) {
               Saldırı olmasa {res.expectedBase.toFixed(2)} tMON alacaktı (ort. {fmtUsd(res.avgNoAttack, 4)}), {res.victimGot.toFixed(2)} tMON aldı
               (ort. {fmtUsd(res.avgWithAttack, 4)}).
             </div>
+            {res.botCapped && <div className="fine">Bot, kurbanın %{res.slipPct} slippage sınırını aşmamak için saldırıyı {res.botIn.toFixed(0)} USD'ye küçülttü (gerçek botlar da böyle yapar).</div>}
+            {res.botIn === 0 && <div className="fine">Bot saldırmadı → kurban adil fiyattan aldı.</div>}
           </div>
         )}
       </div>
@@ -256,6 +276,8 @@ function ShieldStage({ live, blockMs, onResult }: { live: Live | null; blockMs: 
   const [placed, setPlaced] = useState<PlaceRes | null>(null);
   const [res, setRes] = useState<FinishRes | null>(null);
   const [err, setErr] = useState("");
+  const [vAmt, setVAmt] = useState(990);
+  const [vLim, setVLim] = useState(1.02);
   const [closedBook, setClosedBook] = useState<{ batch: number; buys: number[]; sells: number[] } | null>(null);
 
   async function loadBook(batch: number) {
@@ -269,7 +291,7 @@ function ShieldStage({ live, blockMs, onResult }: { live: Live | null; blockMs: 
     setPlaced(null);
     setRes(null);
     try {
-      const p = await api<PlaceRes>("action=place");
+      const p = await api<PlaceRes>(`action=place&victim=${vAmt}&limit=${vLim}`);
       setPlaced(p);
       setPhase("open");
       loadBook(p.batch).catch(() => {});
@@ -308,6 +330,12 @@ function ShieldStage({ live, blockMs, onResult }: { live: Live | null; blockMs: 
           Aynı niyetler (bot önden alım + kurban + bot arkadan satım + piyasa yapıcı) <b>aynı tura</b> girer. Tur kapanınca kontrat 21 fiyat
           basamağını tarar ve herkesi <b>tek ve aynı fiyattan</b> eşleştirir. Sıra avantajı yok → sandviç yok.
         </p>
+        <div className="sliders">
+          <div className="sliders-title">Senaryoyu sen kur</div>
+          <Slider label="Kurbanın alım miktarı" value={vAmt} min={100} max={3000} step={10} fmt={(v) => `${v} tMON`} onChange={setVAmt} disabled={running} />
+          <Slider label="Kurbanın limit fiyatı (en fazla öder)" value={vLim} min={0.95} max={1.05} step={0.01} fmt={(v) => fmtUsd(v)} onChange={setVLim} disabled={running} />
+          <div className="fine">Bot her zaman 500 AL (≤$1.02) + 500 SAT (≥$1.00), piyasa yapıcı 3000 SAT (≥$1.00). Limiti $1.00'ın altına çek: kurbanın emri dolmaz, parası iade edilir.</div>
+        </div>
         <button className="run green" disabled={running} onClick={run}>
           {running ? "Çalışıyor…" : "▶ Aynı emirleri Kalkan'a gönder"}
         </button>
@@ -323,7 +351,7 @@ function ShieldStage({ live, blockMs, onResult }: { live: Live | null; blockMs: 
         </ol>
       </div>
       <div className="stage-out">
-        <BasketViz placed={placed} res={res} />
+        <BasketViz placed={placed} res={res} victimAmt={vAmt} victimLim={vLim} />
         <div className="sub">
           {book && book !== live ? "Demo turunun defteri" : "Canlı defter"} · tur #{book?.batch ?? "…"}
           {ind && ind.tick >= 0 ? <> · temizlenecek fiyat <b className="mono">{fmtUsd(priceOfTick(ind.tick))}</b></> : <> · bu turda henüz emir yok</>}
@@ -355,9 +383,12 @@ function ShieldStage({ live, blockMs, onResult }: { live: Live | null; blockMs: 
                 <div className="v good">{fmtUsd(res.botPnlUsd)}</div>
               </div>
             </div>
-            {res.victimGot !== null && (
+            {res.victimGot === 0 && (
+              <div className="fine">Kurbanın limiti temizleme fiyatının altında kaldı → emri dolmadı, parasının tamamı iade edildi (zararına işlem yok).</div>
+            )}
+            {res.victimGot !== null && res.victimGot > 0 && (
               <div className="fine">
-                Kurban {res.victimGot.toFixed(0)} tMON aldı, {res.victimPaid?.toFixed(2)} tUSD ödedi — bot da dahil herkesle aynı fiyattan.
+                Kurban {res.victimGot.toFixed(0)} tMON aldı, {res.victimPaid?.toFixed(2)} USD ödedi — bot da dahil herkesle aynı fiyattan.
               </div>
             )}
           </div>
@@ -370,6 +401,7 @@ function ShieldStage({ live, blockMs, onResult }: { live: Live | null; blockMs: 
 export default function App() {
   const { live, blockMs } = useLive();
   const [mode, setMode] = useState<"off" | "on">("off");
+  const [ammSize, setAmmSize] = useState(1000);
   const [amm, setAmm] = useState({ loss: LAST_AMM ? Number(LAST_AMM.victimLossUsd) : 9.88, profit: LAST_AMM ? Number(LAST_AMM.botProfitUsd) : 9.97 });
   const [shieldPnl, setShieldPnl] = useState(LAST_BATCH ? Number(LAST_BATCH.botPnlUsd) : 0);
   const [runs, setRuns] = useState(0);
@@ -410,6 +442,7 @@ export default function App() {
         <AmmStage
           onResult={(r) => {
             setAmm({ loss: r.victimLossUsd, profit: r.botProfitUsd });
+            setAmmSize(r.victimIn);
             setRuns((n) => n + 1);
           }}
         />
@@ -437,10 +470,10 @@ export default function App() {
           <div className="cmp-row"><span>Botun kârı</span><b className="good mono">{fmtUsd(shieldPnl)}</b></div>
         </div>
         <div className="cmp-saved">
-          <div className="k">Kurtarılan para · 1000 dolarlık tek takasta</div>
+          <div className="k">Kurtarılan para · {ammSize} dolarlık tek takasta</div>
           <div className="saved mono">{fmtUsd(saved)}</div>
           <div className="fine">
-            ≈ takas tutarının %{((saved / 1000) * 100).toFixed(2)}'si · {runs > 0 ? `bu sayfada ${runs} demo çalıştırıldı` : "son testnet çalıştırmasının sonucu"}
+            ≈ takas tutarının %{((saved / ammSize) * 100).toFixed(2)}'si · {runs > 0 ? `bu sayfada ${runs} demo çalıştırıldı` : "son testnet çalıştırmasının sonucu"}
           </div>
         </div>
       </section>
@@ -462,7 +495,8 @@ export default function App() {
         <a href={`${VISION}/address/${D.auction}`} target="_blank" rel="noreferrer">BatchAuction</a>
         <a href={`${VISION}/address/${D.amm}`} target="_blank" rel="noreferrer">NaiveAMM</a>
         <a href={`${VISION}/address/${D.base}`} target="_blank" rel="noreferrer">tMON</a>
-        <a href={`${VISION}/address/${D.quote}`} target="_blank" rel="noreferrer">tUSD</a>
+        <a href={`${VISION}/address/${D.quote}`} target="_blank" rel="noreferrer">USD (tUSD)</a>
+        <span>· USD ve tMON testnet deneme token'larıdır, gerçek para değildir</span>
         <span>· Canlı AMM fiyatı {live ? fmtUsd(live.ammPrice, 4) : "…"}</span>
       </footer>
     </div>
