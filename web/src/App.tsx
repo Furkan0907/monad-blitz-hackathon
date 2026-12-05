@@ -232,7 +232,10 @@ function AmmStage({ onResult }: { onResult: (r: AmmRes) => void }) {
         <div className="sliders">
           <div className="sliders-title">Senaryoyu sen kur</div>
           <Slider label="Kurbanın takası" value={vIn} min={100} max={5000} step={100} fmt={(v) => `${v} USD`} onChange={setVIn} disabled={state === "running"} />
-          <Slider label="Kurbanın slippage toleransı" value={slip} min={0.5} max={5} step={0.5} fmt={(v) => `%${v}`} onChange={setSlip} disabled={state === "running"} />
+          <Slider label="Kurbanın slippage toleransı (fiyat kayması payı)" value={slip} min={0.5} max={5} step={0.5} fmt={(v) => `%${v}`} onChange={setSlip} disabled={state === "running"} />
+          <div className="fine slip-help">
+            Kurban "beklediğimden en fazla %{slip} az alırım, daha azıysa işlemi iptal et" der: ≈{((100000 * vIn) / (100000 + vIn)).toFixed(0)} tMON bekliyor, en az ≈{(((100000 * vIn) / (100000 + vIn)) * (1 - slip / 100)).toFixed(0)} tMON'a razı. Bot fiyatı tam bu sınıra kadar iter → tolerans arttıkça kayıp artar.
+          </div>
           <Slider label="Botun saldırı büyüklüğü" value={bIn} min={0} max={2000} step={100} fmt={(v) => (v === 0 ? "saldırı yok" : `${v} USD`)} onChange={setBIn} disabled={state === "running"} />
         </div>
         <button className="run red" disabled={state === "running"} onClick={run}>
@@ -276,7 +279,7 @@ function ShieldStage({ live, blockMs, onResult }: { live: Live | null; blockMs: 
   const [placed, setPlaced] = useState<PlaceRes | null>(null);
   const [res, setRes] = useState<FinishRes | null>(null);
   const [err, setErr] = useState("");
-  const [vAmt, setVAmt] = useState(990);
+  const [vAmt, setVAmt] = useState(1000);
   const [vLim, setVLim] = useState(1.02);
   const [closedBook, setClosedBook] = useState<{ batch: number; buys: number[]; sells: number[] } | null>(null);
 
@@ -340,7 +343,7 @@ function ShieldStage({ live, blockMs, onResult }: { live: Live | null; blockMs: 
         </p>
         <div className="sliders">
           <div className="sliders-title">Senaryoyu sen kur</div>
-          <Slider label="Kurbanın alım miktarı" value={vAmt} min={100} max={3000} step={10} fmt={(v) => `${v} tMON`} onChange={setVAmt} disabled={running} />
+          <Slider label="Kurbanın alımı (1 tMON ≈ 1 USD)" value={vAmt} min={100} max={3000} step={100} fmt={(v) => `${v} USD`} onChange={setVAmt} disabled={running} />
           <Slider label="Kurbanın limit fiyatı (en fazla öder)" value={vLim} min={0.95} max={1.05} step={0.01} fmt={(v) => fmtUsd(v)} onChange={setVLim} disabled={running} />
           <div className="fine">Bot her zaman 500 AL (≤$1.02) + 500 SAT (≥$1.00), piyasa yapıcı 3000 SAT (≥$1.00). Limiti $1.00'ın altına çek: kurbanın emri dolmaz, parası iade edilir.</div>
         </div>

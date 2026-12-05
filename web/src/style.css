@@ -205,3 +205,4 @@ button.primary { background: var(--purple); border-color: var(--purple); font-we
 .slider input[type="range"]::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--purple); }
 .slider input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5px; border-radius: 50%; background: var(--purple); border: 2px solid var(--text); }
 .slider input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--purple); border: 2px solid var(--text); }
+.slip-help { margin-top: -4px; line-height: 1.4; }
