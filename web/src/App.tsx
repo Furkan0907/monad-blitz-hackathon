@@ -98,6 +98,91 @@ function TxList({ steps }: { steps: Step[] }) {
   );
 }
 
+// ───────── story visuals ─────────
+function SequenceViz({ active, res }: { active: number; res: AmmRes | null }) {
+  const fair = res?.avgNoAttack ?? 1.01;
+  const paid = res?.avgWithAttack ?? 1.0201;
+  const cards = [
+    { icon: "🤖", who: "Bot", act: "önden ALIR", note: "fiyatı yukarı iter", cls: "bot" },
+    { icon: "🙂", who: "Kurban", act: "ALIR", note: "şişmiş fiyattan öder", cls: "victim" },
+    { icon: "🤖", who: "Bot", act: "arkadan SATAR", note: "farkı cebe koyar", cls: "bot" },
+  ];
+  const lo = 1.0;
+  const hi = 1.03;
+  const w = (x: number) => `${Math.max(4, ((x - lo) / (hi - lo)) * 100)}%`;
+  return (
+    <div className={`viz ${res ? "" : "dim"}`}>
+      <div className="viz-title">Normal AMM'de işlemler <b>sırayla</b> yürür → sırayı kim tutarsa kazanır</div>
+      <div className="seq">
+        {cards.map((c, i) => (
+          <div key={i} className="seq-item">
+            <div className={`seq-card ${c.cls} ${active > i ? "lit" : ""}`}>
+              <div className="seq-n">{i + 1}. sıra</div>
+              <div className="seq-icon">{c.icon}</div>
+              <div className="seq-who">{c.who} <b>{c.act}</b></div>
+              <div className="seq-note">{c.note}</div>
+            </div>
+            {i < cards.length - 1 && <div className="seq-arrow">→</div>}
+          </div>
+        ))}
+      </div>
+      <div className="gap">
+        <div className="gap-row">
+          <span>Adil fiyat (saldırı olmasa)</span>
+          <div className="gap-track"><div className="gap-bar fair" style={{ width: w(fair) }} /></div>
+          <b className="mono">{fmtUsd(fair, 4)}</b>
+        </div>
+        <div className="gap-row">
+          <span>Kurbanın ödediği</span>
+          <div className="gap-track"><div className="gap-bar paid" style={{ width: w(paid) }} /></div>
+          <b className="mono bad">{fmtUsd(paid, 4)}</b>
+        </div>
+        <div className="gap-foot bad">Aradaki fark → {res ? `−${fmtUsd(res.victimLossUsd)}` : "≈ −$9.88"} kurbandan, botun cebine</div>
+      </div>
+    </div>
+  );
+}
+
+function BasketViz({ placed, res }: { placed: PlaceRes | null; res: FinishRes | null }) {
+  const chips = [
+    { t: "🤖 Bot AL 500", cls: "buy" },
+    { t: "🙂 Kurban AL 990", cls: "buy" },
+    { t: "🏦 Maker SAT 3000", cls: "sell" },
+    { t: "🤖 Bot SAT 500", cls: "sell" },
+  ];
+  const sameBlock = placed && placed.steps.every((s) => s.block === placed.steps[0].block) ? placed.steps[0].block : null;
+  return (
+    <div className={`viz ${placed ? "" : "dim"}`}>
+      <div className="viz-title">Kalkan'da <b>sıra yok</b>: tur boyunca gelen emirler aynı sepette toplanır</div>
+      <div className="basket-row">
+        <div className={`basket ${placed ? "lit" : ""}`}>
+          <div className="basket-label">
+            Tur {placed ? `#${placed.batch}` : ""} sepeti{sameBlock ? ` · hepsi blok #${sameBlock}` : ""}
+          </div>
+          <div className="chips">
+            {chips.map((c, i) => (
+              <span key={i} className={`chip ${c.cls} ${placed ? "in" : ""}`} style={{ animationDelay: `${i * 120}ms` }}>{c.t}</span>
+            ))}
+          </div>
+        </div>
+        <div className="seq-arrow big">→</div>
+        <div className={`stamp ${res ? "lit" : ""}`}>
+          <div className="stamp-k">tek fiyat</div>
+          <div className="stamp-v mono">{res ? fmtUsd(res.price) : "$?.??"}</div>
+          <div className="stamp-k">herkes için</div>
+        </div>
+      </div>
+      <div className="basket-foot">
+        {res ? (
+          <>Kurban da bot da <b className="good">{fmtUsd(res.price)}</b>'dan işlem gördü → botun öne geçmesinin <b className="good">hiçbir faydası yok</b> (kâr {fmtUsd(res.botPnlUsd)}).</>
+        ) : (
+          <>Tur kapanınca kontrat tüm emirlere bakar ve <b>tek bir fiyat</b> seçer. Önce gelen, sonra gelen fark etmez.</>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ───────── mode OFF: plain AMM ─────────
 function AmmStage({ onResult }: { onResult: (r: AmmRes) => void }) {
   const [state, setState] = useState<"idle" | "running" | "done" | "error">("idle");
@@ -139,10 +224,8 @@ function AmmStage({ onResult }: { onResult: (r: AmmRes) => void }) {
         {state === "error" && <div className="fine bad">Hata: {err}</div>}
       </div>
       <div className="stage-out">
-        {shown.length === 0 && state !== "running" && (
-          <div className="placeholder">Butona bas: bot → kurban → bot işlemleri burada sırayla görünecek.</div>
-        )}
         {state === "running" && shown.length === 0 && <div className="placeholder pulse">İşlemler zincire gidiyor…</div>}
+        <SequenceViz active={shown.length} res={res} />
         <TxList steps={shown} />
         {res && (
           <div className="result appear">
@@ -240,6 +323,7 @@ function ShieldStage({ live, blockMs, onResult }: { live: Live | null; blockMs: 
         </ol>
       </div>
       <div className="stage-out">
+        <BasketViz placed={placed} res={res} />
         <div className="sub">
           {book && book !== live ? "Demo turunun defteri" : "Canlı defter"} · tur #{book?.batch ?? "…"}
           {ind && ind.tick >= 0 ? <> · temizlenecek fiyat <b className="mono">{fmtUsd(priceOfTick(ind.tick))}</b></> : <> · bu turda henüz emir yok</>}
