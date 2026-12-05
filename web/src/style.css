@@ -85,3 +85,62 @@ button.primary { background: var(--purple); border-color: var(--purple); font-we
 .mine button { padding: 2px 8px; font-size: 11px; }
 
 .foot { display: flex; flex-wrap: wrap; gap: 18px; font-size: 11px; margin-top: 18px; color: var(--muted); }
+
+/* ───── v2: modes, stages, compare ───── */
+.hero { font-size: 30px; line-height: 1.25; margin: 22px 0 18px; font-weight: 700; letter-spacing: -0.01em; }
+.toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.toggle button { padding: 14px; font-size: 16px; font-weight: 600; text-align: left; display: flex; align-items: center; gap: 10px; border-radius: 12px; }
+.toggle button small { color: var(--muted); font-weight: 500; font-size: 12px; margin-left: auto; }
+.toggle button.on.red { border-color: var(--red); background: rgba(255, 92, 108, 0.12); }
+.toggle button.on.green { border-color: var(--green); background: rgba(43, 214, 123, 0.12); }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.dot.red { background: var(--red); }
+.dot.green { background: var(--green); }
+
+.stage { display: grid; grid-template-columns: 360px 1fr; gap: 22px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; min-height: 420px; }
+.stage.red { border-top: 3px solid var(--red); }
+.stage.green { border-top: 3px solid var(--green); }
+@media (max-width: 900px) { .stage { grid-template-columns: 1fr; } .hero { font-size: 22px; } }
+.stage h2 { margin: 0 0 8px; font-size: 19px; }
+.stage p { color: var(--muted); line-height: 1.55; font-size: 14px; }
+.stage p b { color: var(--text); }
+.run { width: 100%; padding: 14px; font-size: 16px; font-weight: 700; border-radius: 10px; margin-top: 6px; }
+.run.red { background: var(--red); border-color: var(--red); color: #1a0508; }
+.run.green { background: var(--green); border-color: var(--green); color: #07130c; }
+.placeholder { border: 1px dashed var(--line); border-radius: 10px; padding: 40px 20px; text-align: center; color: var(--muted); font-size: 14px; }
+.pulse { animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.45; } }
+.appear { animation: appear 0.45s ease-out both; }
+@keyframes appear { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+.timeline { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.timeline li { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.tl-label { font-weight: 600; font-size: 14px; }
+.tl-meta { font-size: 11px; color: var(--muted); margin-top: 3px; }
+.result { margin-top: 14px; padding: 14px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
+.result .kpis { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+
+.phases { padding-left: 0; list-style: none; margin: 16px 0 0; font-size: 13px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
+.phases li::before { content: "○ "; }
+.phases li.now { color: var(--text); }
+.phases li.now::before { content: "◐ "; color: var(--purple); }
+.phases li.ok { color: var(--green); }
+.phases li.ok::before { content: "● "; }
+
+.compare { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 12px; margin-top: 16px; }
+@media (max-width: 900px) { .compare { grid-template-columns: 1fr; } }
+.cmp-col, .cmp-saved { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+.cmp-col.red { border-left: 3px solid var(--red); }
+.cmp-col.green { border-left: 3px solid var(--green); }
+.cmp-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 14px; color: var(--muted); }
+.cmp-row b { font-size: 18px; }
+.cmp-saved { border: 1px solid var(--green); background: linear-gradient(135deg, rgba(43, 214, 123, 0.14), rgba(110, 84, 255, 0.12)); }
+.saved { font-size: 44px; font-weight: 700; color: var(--green); }
+
+.how { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 16px; }
+@media (max-width: 900px) { .how { grid-template-columns: 1fr 1fr; } }
+.how div { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.how span { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.order-wrap { margin-top: 16px; }
+.order-wrap summary { cursor: pointer; font-weight: 600; }
+.order-wrap .card { border: none; padding: 0; margin-top: 10px; }

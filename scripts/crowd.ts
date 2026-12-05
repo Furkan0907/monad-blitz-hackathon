@@ -39,6 +39,7 @@ async function settleAndClaim(list: typeof pending) {
   console.log(`  ✓ ${list.length} claim`);
 }
 
+for (const t of traders) await t.warm();
 for (let r = 0; r < ROUNDS; r++) {
   const batch = (await pc.getBlockNumber()) / BB + 1n;
   while ((await pc.getBlockNumber()) < batch * BB) await sleep(150);
@@ -60,9 +61,10 @@ for (let r = 0; r < ROUNDS; r++) {
     }),
   );
   // previous round's claims run while this round is open
+  // group by the batch each order actually landed in (fast blocks can push late orders to the next batch)
   const prev = pending;
-  pending = placed.filter((o) => o.batch === batch);
-  await settleAndClaim(prev);
+  pending = placed;
+  for (const b of [...new Set(prev.map((o) => o.batch))].sort()) await settleAndClaim(prev.filter((o) => o.batch === b));
 }
-await settleAndClaim(pending);
+for (const b of [...new Set(pending.map((o) => o.batch))].sort()) await settleAndClaim(pending.filter((o) => o.batch === b));
 console.log("\nBitti.");

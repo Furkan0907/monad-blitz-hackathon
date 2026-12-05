@@ -69,6 +69,12 @@ export class Actor {
   get address(): Address {
     return this.account.address;
   }
+  /** pre-fetch nonce + fees so the first order of a batch is a single send */
+  async warm() {
+    if (this.nonce === undefined)
+      this.nonce = await pc.getTransactionCount({ address: this.address, blockTag: "pending" });
+    await getFees();
+  }
   private async nextNonce() {
     if (this.nonce === undefined)
       this.nonce = await pc.getTransactionCount({ address: this.address, blockTag: "pending" });

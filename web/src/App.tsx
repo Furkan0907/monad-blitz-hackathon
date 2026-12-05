@@ -1,31 +1,31 @@
 import { useEffect, useRef, useState } from "react";
-import { ABI, D, EXPLORER, LAST_AMM, LAST_BATCH, NUM_TICKS, clearing, fmtUsd, pc, priceOfTick, toNum } from "./chain";
+import { ABI, D, LAST_AMM, LAST_BATCH, NUM_TICKS, clearing, fmtUsd, pc, priceOfTick, toNum } from "./chain";
 import OrderPanel from "./OrderPanel";
 
-type Settled = { batch: number; tick: number; price: number; volume: number; demand: number; supply: number; live: boolean };
-type Live = {
-  block: number;
-  batch: number;
-  buys: number[];
-  sells: number[];
-  ammPrice: number;
-};
-
 const BB = D.batchBlocks;
+const VISION = "https://testnet.monadvision.com";
 const short = (h: string) => `${h.slice(0, 8)}…${h.slice(-6)}`;
 
+type Step = { who: string; label: string; hash: string; url: string; block: number; ms: number; sync: boolean };
+type AmmRes = { steps: Step[]; expectedBase: number; victimGot: number; avgNoAttack: number; avgWithAttack: number; victimLossUsd: number; botProfitUsd: number };
+type PlaceRes = { batch: number; endBlock: number; sameBatch: boolean; steps: Step[] };
+type FinishRes = { batch: number; price: number; volume: number; victimGot: number | null; victimPaid: number | null; botPnlUsd: number; steps: Step[] };
+type Live = { block: number; batch: number; buys: number[]; sells: number[]; ammPrice: number };
+
+async function api<T>(q: string): Promise<T> {
+  const r = await fetch(`/api/demo?${q}`);
+  const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
+  if (!r.ok || j.error) throw new Error(j.error ?? `HTTP ${r.status}`);
+  return j as T;
+}
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// ───────── live chain data (block, batch, depth) ─────────
 function useLive() {
   const [live, setLive] = useState<Live | null>(null);
-  const [settled, setSettled] = useState<Settled | null>(
-    LAST_BATCH
-      ? { batch: LAST_BATCH.batch, tick: Math.round((Number(LAST_BATCH.clearingPrice) - 0.9) * 100), price: Number(LAST_BATCH.clearingPrice), volume: Number(LAST_BATCH.volume), demand: 0, supply: 0, live: false }
-      : null,
-  );
-  const [err, setErr] = useState<string | null>(null);
   const [blockMs, setBlockMs] = useState<number | null>(D.measuredBlockTimeMs ?? null);
   const busy = useRef(false);
-  const firstSeen = useRef<{ block: number; t: number } | null>(null);
-
+  const first = useRef<{ block: number; t: number } | null>(null);
   useEffect(() => {
     let alive = true;
     const tick = async () => {
@@ -34,40 +34,20 @@ function useLive() {
       try {
         const block = Number(await pc.getBlockNumber());
         const batch = Math.floor(block / BB);
-        const prev = [1, 2, 3].map((k) => BigInt(batch - k));
-        const res = await pc.multicall({
+        const [depth, ammPrice] = (await pc.multicall({
           allowFailure: false,
           contracts: [
             { address: D.auction, abi: ABI.auction, functionName: "getDepth", args: [BigInt(batch)] },
             { address: D.amm, abi: ABI.amm, functionName: "getPrice" },
-            ...prev.map((b) => ({ address: D.auction, abi: ABI.auction, functionName: "results", args: [b] })),
           ] as any,
-        });
+        })) as unknown as [[bigint[], bigint[]], bigint];
         if (!alive) return;
-        const [depth, ammPrice, ...results] = res as unknown as [[bigint[], bigint[]], bigint, ...[boolean, number, bigint, bigint, bigint][]];
-        setLive({
-          block,
-          batch,
-          buys: depth[0].map(toNum),
-          sells: depth[1].map(toNum),
-          ammPrice: toNum(ammPrice),
-        });
-        // newest settled batch that actually traded
-        for (let i = 0; i < results.length; i++) {
-          const [ok, t, vol, dem, sup] = results[i];
-          if (ok && vol > 0n) {
-            const b = batch - 1 - i;
-            setSettled((s) => (s && s.batch >= b ? s : { batch: b, tick: t, price: priceOfTick(t), volume: toNum(vol), demand: toNum(dem), supply: toNum(sup), live: true }));
-            break;
-          }
-        }
-        // live block-time estimate from what this page observed
+        setLive({ block, batch, buys: depth[0].map(toNum), sells: depth[1].map(toNum), ammPrice: toNum(ammPrice) });
         const now = performance.now();
-        if (!firstSeen.current) firstSeen.current = { block, t: now };
-        else if (block - firstSeen.current.block > 30) setBlockMs((now - firstSeen.current.t) / (block - firstSeen.current.block));
-        setErr(null);
-      } catch (e: any) {
-        setErr(e?.shortMessage ?? String(e));
+        if (!first.current) first.current = { block, t: now };
+        else if (block - first.current.block > 30) setBlockMs((now - first.current.t) / (block - first.current.block));
+      } catch {
+        /* transient RPC errors: next tick retries */
       } finally {
         busy.current = false;
       }
@@ -79,7 +59,7 @@ function useLive() {
       clearInterval(id);
     };
   }, []);
-  return { live, settled, err, blockMs };
+  return { live, blockMs };
 }
 
 function DepthChart({ buys, sells, clearTick }: { buys: number[]; sells: number[]; clearTick: number }) {
@@ -103,147 +83,303 @@ function DepthChart({ buys, sells, clearTick }: { buys: number[]; sells: number[
   );
 }
 
+function TxList({ steps }: { steps: Step[] }) {
+  return (
+    <ol className="timeline">
+      {steps.map((s) => (
+        <li key={s.hash} className="appear">
+          <div className="tl-label">{s.label}</div>
+          <div className="tl-meta mono">
+            <a href={s.url} target="_blank" rel="noreferrer">{short(s.hash)} ↗</a> · blok {s.block} · makbuz {s.ms} ms{s.sync ? " (sync)" : ""}
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+// ───────── mode OFF: plain AMM ─────────
+function AmmStage({ onResult }: { onResult: (r: AmmRes) => void }) {
+  const [state, setState] = useState<"idle" | "running" | "done" | "error">("idle");
+  const [shown, setShown] = useState<Step[]>([]);
+  const [res, setRes] = useState<AmmRes | null>(null);
+  const [err, setErr] = useState("");
+
+  async function run() {
+    setState("running");
+    setShown([]);
+    setRes(null);
+    try {
+      const r = await api<AmmRes>("action=amm");
+      for (const s of r.steps) {
+        setShown((x) => [...x, s]);
+        await wait(700);
+      }
+      setRes(r);
+      onResult(r);
+      setState("done");
+    } catch (e: any) {
+      setErr(e.message);
+      setState("error");
+    }
+  }
+
+  return (
+    <div className="stage red">
+      <div className="stage-text">
+        <h2>Kalkan KAPALI · normal AMM</h2>
+        <p>
+          İşlemler <b>sırayla</b> yürür. Bot, kurbanın 1000 tUSD'lik alımını görür, <b>önüne</b> bir alım, <b>arkasına</b> bir satım koyar.
+          Kurban şişirilmiş fiyattan alır, fark botun cebine gider.
+        </p>
+        <button className="run red" disabled={state === "running"} onClick={run}>
+          {state === "running" ? "Testnet'te işlemler gönderiliyor…" : "▶ Sandviç saldırısını çalıştır"}
+        </button>
+        <div className="fine">3 gerçek Monad testnet işlemi · ~2–5 sn</div>
+        {state === "error" && <div className="fine bad">Hata: {err}</div>}
+      </div>
+      <div className="stage-out">
+        {shown.length === 0 && state !== "running" && (
+          <div className="placeholder">Butona bas: bot → kurban → bot işlemleri burada sırayla görünecek.</div>
+        )}
+        {state === "running" && shown.length === 0 && <div className="placeholder pulse">İşlemler zincire gidiyor…</div>}
+        <TxList steps={shown} />
+        {res && (
+          <div className="result appear">
+            <div className="kpis">
+              <div>
+                <div className="k">kurbanın kaybı</div>
+                <div className="v bad">−{fmtUsd(res.victimLossUsd)}</div>
+              </div>
+              <div>
+                <div className="k">botun kârı</div>
+                <div className="v bad">+{fmtUsd(res.botProfitUsd)}</div>
+              </div>
+            </div>
+            <div className="fine">
+              Saldırı olmasa {res.expectedBase.toFixed(2)} tMON alacaktı (ort. {fmtUsd(res.avgNoAttack, 4)}), {res.victimGot.toFixed(2)} tMON aldı
+              (ort. {fmtUsd(res.avgWithAttack, 4)}).
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ───────── mode ON: Sandviç Kalkanı ─────────
+function ShieldStage({ live, blockMs, onResult }: { live: Live | null; blockMs: number | null; onResult: (r: FinishRes) => void }) {
+  const [phase, setPhase] = useState<"idle" | "waiting" | "open" | "settling" | "done" | "error">("idle");
+  const [placed, setPlaced] = useState<PlaceRes | null>(null);
+  const [res, setRes] = useState<FinishRes | null>(null);
+  const [err, setErr] = useState("");
+  const [closedBook, setClosedBook] = useState<{ batch: number; buys: number[]; sells: number[] } | null>(null);
+
+  async function loadBook(batch: number) {
+    const [b, s] = (await pc.readContract({ address: D.auction, abi: ABI.auction, functionName: "getDepth", args: [BigInt(batch)] })) as [bigint[], bigint[]];
+    setClosedBook({ batch, buys: b.map(toNum), sells: s.map(toNum) });
+  }
+
+  async function run() {
+    setClosedBook(null);
+    setPhase("waiting");
+    setPlaced(null);
+    setRes(null);
+    try {
+      const p = await api<PlaceRes>("action=place");
+      setPlaced(p);
+      setPhase("open");
+      loadBook(p.batch).catch(() => {});
+      const f = await api<FinishRes>(`action=finish&batch=${p.batch}`);
+      setPhase("settling");
+      await loadBook(p.batch).catch(() => {});
+      await wait(600);
+      setRes(f);
+      onResult(f);
+      setPhase("done");
+    } catch (e: any) {
+      setErr(e.message);
+      setPhase("error");
+    }
+  }
+
+  // keep the demo batch's book on screen after it closes
+  const book = placed && closedBook && live && live.batch !== placed.batch ? closedBook : live;
+  const ind = book ? clearing(book.buys, book.sells) : null;
+  const left = placed && live ? Math.max(0, placed.endBlock - live.block) : null;
+  const steps = [
+    { k: "waiting", t: "Yeni turun başlaması bekleniyor" },
+    { k: "open", t: "4 emir aynı tura girdi — defter doluyor" },
+    { k: "settling", t: "Tur kapandı → settle: tek fiyat zincirde hesaplanıyor" },
+    { k: "done", t: "Herkes aynı fiyattan işlem gördü" },
+  ];
+  const order = ["idle", "waiting", "open", "settling", "done"];
+  const cur = order.indexOf(phase);
+  const running = phase === "waiting" || phase === "open" || phase === "settling";
+
+  return (
+    <div className="stage green">
+      <div className="stage-text">
+        <h2>Kalkan AÇIK · toplu açık artırma</h2>
+        <p>
+          Aynı niyetler (bot önden alım + kurban + bot arkadan satım + piyasa yapıcı) <b>aynı tura</b> girer. Tur kapanınca kontrat 21 fiyat
+          basamağını tarar ve herkesi <b>tek ve aynı fiyattan</b> eşleştirir. Sıra avantajı yok → sandviç yok.
+        </p>
+        <button className="run green" disabled={running} onClick={run}>
+          {running ? "Çalışıyor…" : "▶ Aynı emirleri Kalkan'a gönder"}
+        </button>
+        <div className="fine">Bir tur {BB} blok{blockMs ? ` ≈ ${((BB * blockMs) / 1000).toFixed(1)} sn` : ""} · toplam ~10–25 sn</div>
+        {phase === "error" && <div className="fine bad">Hata: {err}</div>}
+        <ol className="phases">
+          {steps.map((s, i) => (
+            <li key={s.k} className={phase === "done" || cur > i + 1 ? "ok" : cur === i + 1 ? "now" : ""}>
+              {s.t}
+              {s.k === "open" && phase === "open" && left !== null && <b className="mono"> · kapanışa {left} blok</b>}
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div className="stage-out">
+        <div className="sub">
+          {book && book !== live ? "Demo turunun defteri" : "Canlı defter"} · tur #{book?.batch ?? "…"}
+          {ind && ind.tick >= 0 ? <> · temizlenecek fiyat <b className="mono">{fmtUsd(priceOfTick(ind.tick))}</b></> : <> · bu turda henüz emir yok</>}
+        </div>
+        {book && <DepthChart buys={book.buys} sells={book.sells} clearTick={ind?.tick ?? -1} />}
+        <div className="legend">
+          <span><i className="sw buy" /> alım emri</span>
+          <span><i className="sw sell" /> satım emri</span>
+          <span><i className="sw line" /> herkesin işlem göreceği tek fiyat</span>
+        </div>
+        {placed && !placed.sameBatch && <div className="fine bad">Testnet yavaşladı, emirler iki tura bölündü. Sonuç kurbanın turu için; tekrar çalıştırabilirsin.</div>}
+        {placed && placed.steps.every((s) => s.block === placed.steps[0].block) && (
+          <div className="fine good">4 emir aynı blokta (#{placed.steps[0].block}) zincire girdi.</div>
+        )}
+        {placed && <TxList steps={[...placed.steps, ...(res?.steps ?? [])]} />}
+        {res && (
+          <div className="result appear">
+            <div className="kpis">
+              <div>
+                <div className="k">tur #{res.batch} · tek fiyat</div>
+                <div className="v good">{fmtUsd(res.price)}</div>
+              </div>
+              <div>
+                <div className="k">kurbanın kaybı</div>
+                <div className="v good">$0.00</div>
+              </div>
+              <div>
+                <div className="k">botun kârı</div>
+                <div className="v good">{fmtUsd(res.botPnlUsd)}</div>
+              </div>
+            </div>
+            {res.victimGot !== null && (
+              <div className="fine">
+                Kurban {res.victimGot.toFixed(0)} tMON aldı, {res.victimPaid?.toFixed(2)} tUSD ödedi — bot da dahil herkesle aynı fiyattan.
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
-  const { live, settled, err, blockMs } = useLive();
-  const batchEnd = live ? (live.batch + 1) * BB : 0;
-  const left = live ? batchEnd - live.block : 0;
-  const secs = blockMs ? (left * blockMs) / 1000 : null;
-  const ind = live ? clearing(live.buys, live.sells) : null;
-  const totalBuy = live ? live.buys.reduce((a, b) => a + b, 0) : 0;
-  const totalSell = live ? live.sells.reduce((a, b) => a + b, 0) : 0;
+  const { live, blockMs } = useLive();
+  const [mode, setMode] = useState<"off" | "on">("off");
+  const [amm, setAmm] = useState({ loss: LAST_AMM ? Number(LAST_AMM.victimLossUsd) : 9.88, profit: LAST_AMM ? Number(LAST_AMM.botProfitUsd) : 9.97 });
+  const [shieldPnl, setShieldPnl] = useState(LAST_BATCH ? Number(LAST_BATCH.botPnlUsd) : 0);
+  const [runs, setRuns] = useState(0);
+  const left = live ? (live.batch + 1) * BB - live.block : 0;
+  const saved = amm.loss;
 
   return (
     <div className="page">
       <header className="top">
         <div className="brand">
           <span className="logo">◆</span> Sandviç Kalkanı
-          <span className="tag">zincir üstü toplu açık artırma</span>
+          <span className="tag">Monad üzerinde zincir üstü toplu açık artırma</span>
         </div>
         <div className="stats mono">
-          <span className="pill">Monad Testnet · 10143</span>
+          <span className="pill">Monad Testnet</span>
           <span>blok <b>#{live?.block ?? "…"}</b></span>
-          <span>tur <b>#{live?.batch ?? "…"}</b></span>
-          <span>
-            kapanışa <b>{left}</b> blok{secs !== null ? ` ≈ ${secs.toFixed(1)} sn` : ""}
-          </span>
+          <span>tur <b>#{live?.batch ?? "…"}</b> · kapanışa <b>{left}</b> blok</span>
           {blockMs && <span>~{blockMs.toFixed(0)} ms/blok</span>}
-          {err && <span className="bad">RPC: {err.slice(0, 40)}</span>}
         </div>
       </header>
 
-      <p className="lead">
-        Normal bir AMM'de bot, kurbanın takasının önüne ve arkasına girip kâr eder. Sandviç Kalkanı bir turdaki ({BB} blok) tüm emirleri
-        <b> tek ve aynı fiyattan</b> eşleştirir; eşleştirme tamamen zincirde, aracısız yapılır. Sıra avantajı yok → sandviç kârı yok.
-      </p>
+      <h1 className="hero">
+        Botlar takasınızın önüne geçip <span className="bad">cebinizden para alıyor</span>.<br />
+        Sandviç Kalkanı'nda <span className="good">sıra avantajı yok</span>.
+      </h1>
 
-      <section className="grid3">
-        <div className="card red">
-          <h2>Normal AMM (x·y=k)</h2>
-          <div className="sub">sahnelenmiş sandviç · gerçek testnet işlemleri</div>
-          {LAST_AMM ? (
-            <>
-              <ol className="steps mono">
-                <li>Bot ön-alım (500 tUSD)</li>
-                <li>Kurban alım ({Number(LAST_AMM.victimIn).toFixed(0)} tUSD, %2 slippage)</li>
-                <li>Bot arka-satım</li>
-              </ol>
-              <div className="kpis">
-                <div>
-                  <div className="k">kurban kaybı</div>
-                  <div className="v bad">{fmtUsd(Number(LAST_AMM.victimLossUsd))}</div>
-                </div>
-                <div>
-                  <div className="k">bot kârı</div>
-                  <div className="v bad">{fmtUsd(Number(LAST_AMM.botProfitUsd))}</div>
-                </div>
-              </div>
-              <div className="fine">
-                Kurban {Number(LAST_AMM.expectedBase).toFixed(2)} tMON beklerken {Number(LAST_AMM.victimGot).toFixed(2)} tMON aldı.
-              </div>
-              <ul className="txs mono">
-                {LAST_AMM.txs.map((t, i) => (
-                  <li key={t.hash}>
-                    {i + 1}) <a href={t.url} target="_blank" rel="noreferrer">{short(t.hash)}</a> · blok {t.block} · makbuz {t.ms} ms
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : (
-            <div className="fine">Henüz çalıştırılmadı: npx hardhat run scripts/sandwich-amm.ts</div>
-          )}
-          <div className="fine">Canlı AMM fiyatı: <span className="mono">{live ? fmtUsd(live.ammPrice, 4) : "…"}</span></div>
+      <div className="toggle">
+        <button className={mode === "off" ? "on red" : ""} onClick={() => setMode("off")}>
+          <span className="dot red" /> Kalkan KAPALI <small>normal AMM</small>
+        </button>
+        <button className={mode === "on" ? "on green" : ""} onClick={() => setMode("on")}>
+          <span className="dot green" /> Kalkan AÇIK <small>toplu açık artırma</small>
+        </button>
+      </div>
+
+      {/* both stages stay mounted so a running demo survives switching modes */}
+      <div style={{ display: mode === "off" ? "block" : "none" }}>
+        <AmmStage
+          onResult={(r) => {
+            setAmm({ loss: r.victimLossUsd, profit: r.botProfitUsd });
+            setRuns((n) => n + 1);
+          }}
+        />
+      </div>
+      <div style={{ display: mode === "on" ? "block" : "none" }}>
+        <ShieldStage
+          live={live}
+          blockMs={blockMs}
+          onResult={(r) => {
+            setShieldPnl(r.botPnlUsd);
+            setRuns((n) => n + 1);
+          }}
+        />
+      </div>
+
+      <section className="compare">
+        <div className="cmp-col red">
+          <div className="k">Kalkan KAPALI</div>
+          <div className="cmp-row"><span>Kurbanın kaybı</span><b className="bad mono">−{fmtUsd(amm.loss)}</b></div>
+          <div className="cmp-row"><span>Botun kârı</span><b className="bad mono">+{fmtUsd(amm.profit)}</b></div>
         </div>
-
-        <div className="card">
-          <h2>Bu tur — canlı defter</h2>
-          <div className="sub">
-            tur #{live?.batch ?? "…"} · alım {totalBuy.toFixed(0)} / satım {totalSell.toFixed(0)} tMON
-            {ind && ind.tick >= 0 ? (
-              <> · gösterge fiyat <b className="mono">{fmtUsd(priceOfTick(ind.tick))}</b></>
-            ) : (
-              <> · henüz kesişme yok</>
-            )}
-          </div>
-          {live && <DepthChart buys={live.buys} sells={live.sells} clearTick={ind?.tick ?? -1} />}
-          <div className="legend">
-            <span><i className="sw buy" /> alım (limit ≥ fiyat)</span>
-            <span><i className="sw sell" /> satım (limit ≤ fiyat)</span>
-            <span><i className="sw line" /> temizlenecek tek fiyat</span>
-          </div>
+        <div className="cmp-col green">
+          <div className="k">Kalkan AÇIK</div>
+          <div className="cmp-row"><span>Kurbanın kaybı</span><b className="good mono">$0.00</b></div>
+          <div className="cmp-row"><span>Botun kârı</span><b className="good mono">{fmtUsd(shieldPnl)}</b></div>
         </div>
-
-        <div className="card green">
-          <h2>Sandviç Kalkanı</h2>
-          <div className="sub">aynı niyetler tek turda · herkes aynı fiyat</div>
-          {settled ? (
-            <>
-              <div className="kpis">
-                <div>
-                  <div className="k">tur #{settled.batch} fiyatı</div>
-                  <div className="v good">{fmtUsd(settled.price)}</div>
-                </div>
-                <div>
-                  <div className="k">hacim</div>
-                  <div className="v">{settled.volume.toFixed(0)} <small>tMON</small></div>
-                </div>
-              </div>
-              {LAST_BATCH && (
-                <>
-                  <div className="kpis">
-                    <div>
-                      <div className="k">kurban (demo turu #{LAST_BATCH.batch})</div>
-                      <div className="v good">{Number(LAST_BATCH.victimGot).toFixed(0)} <small>tMON @ {fmtUsd(Number(LAST_BATCH.clearingPrice))}</small></div>
-                    </div>
-                    <div>
-                      <div className="k">bot kârı</div>
-                      <div className="v good">{fmtUsd(Number(LAST_BATCH.botPnlUsd))}</div>
-                    </div>
-                  </div>
-                  <div className="fine">settle gas: {LAST_BATCH.settleGas.toLocaleString("tr-TR")} · 21 fiyat basamağı tek işlemde</div>
-                  <ul className="txs mono">
-                    {LAST_BATCH.txs.map((t) => (
-                      <li key={t.hash}>
-                        <a href={t.url} target="_blank" rel="noreferrer">{short(t.hash)}</a> · blok {t.block} · {t.ms} ms
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-              {settled.live && <div className="fine">Son eşleşen tur zincirden canlı okundu.</div>}
-            </>
-          ) : (
-            <div className="fine">Henüz eşleşen tur yok.</div>
-          )}
+        <div className="cmp-saved">
+          <div className="k">Kurtarılan para · 1000 dolarlık tek takasta</div>
+          <div className="saved mono">{fmtUsd(saved)}</div>
+          <div className="fine">
+            ≈ takas tutarının %{((saved / 1000) * 100).toFixed(2)}'si · {runs > 0 ? `bu sayfada ${runs} demo çalıştırıldı` : "son testnet çalıştırmasının sonucu"}
+          </div>
         </div>
       </section>
 
-      <OrderPanel batch={live?.batch ?? null} block={live?.block ?? null} />
+      <section className="how">
+        <div><b>1 · Yatır</b><span>Token'lar önce kontrata yatırılır; emir verirken transfer yok.</span></div>
+        <div><b>2 · Emir ver</b><span>{BB} blokluk tur boyunca alım/satım emirleri toplanır.</span></div>
+        <div><b>3 · Settle</b><span>Tur kapanınca herkes çağırabilir; 21 fiyat basamağı zincirde taranır, tek fiyat seçilir.</span></div>
+        <div><b>4 · Claim</b><span>Uygun emirler aynı fiyattan dolar, kalan iade edilir.</span></div>
+      </section>
+
+      <details className="card order-wrap">
+        <summary>Kendi cüzdanınla dene (isteğe bağlı, MetaMask)</summary>
+        <OrderPanel batch={live?.batch ?? null} block={live?.block ?? null} />
+      </details>
 
       <footer className="foot mono">
-        <a href={`${EXPLORER}/address/${D.auction}`} target="_blank" rel="noreferrer">BatchAuction {short(D.auction)}</a>
-        <a href={`${EXPLORER}/address/${D.amm}`} target="_blank" rel="noreferrer">NaiveAMM {short(D.amm)}</a>
-        <a href={`${EXPLORER}/address/${D.base}`} target="_blank" rel="noreferrer">tMON {short(D.base)}</a>
-        <a href={`${EXPLORER}/address/${D.quote}`} target="_blank" rel="noreferrer">tUSD {short(D.quote)}</a>
+        <span>Verified kontratlar (MonadVision):</span>
+        <a href={`${VISION}/address/${D.auction}`} target="_blank" rel="noreferrer">BatchAuction</a>
+        <a href={`${VISION}/address/${D.amm}`} target="_blank" rel="noreferrer">NaiveAMM</a>
+        <a href={`${VISION}/address/${D.base}`} target="_blank" rel="noreferrer">tMON</a>
+        <a href={`${VISION}/address/${D.quote}`} target="_blank" rel="noreferrer">tUSD</a>
+        <span>· Canlı AMM fiyatı {live ? fmtUsd(live.ammPrice, 4) : "…"}</span>
       </footer>
     </div>
   );

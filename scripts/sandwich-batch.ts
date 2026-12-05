@@ -26,6 +26,7 @@ const bals = async (a: Address) => ({
 const bot0 = await bals(bot.address);
 const vic0 = await bals(victim.address);
 
+await Promise.all([bot.warm(), victim.warm(), maker.warm()]);
 // wait for the first block of a fresh batch so all orders land in the same round
 const now = await pc.getBlockNumber();
 const batch = now / BB + 1n;

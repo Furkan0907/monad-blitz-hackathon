@@ -8,10 +8,10 @@ const d = loadDeployment();
 const keys = loadAccounts(true);
 const deployer = deployerActor();
 const actors = [
-  { a: new Actor("bot", keys.bot), mon: "0.3" },
-  { a: new Actor("victim", keys.victim), mon: "0.2" },
-  { a: new Actor("maker", keys.maker), mon: "0.3" },
-  ...keys.traders.map((k, i) => ({ a: new Actor(`trader${i + 1}`, k), mon: "0.15" })),
+  { a: new Actor("bot", keys.bot), mon: "1" },
+  { a: new Actor("victim", keys.victim), mon: "1" },
+  { a: new Actor("maker", keys.maker), mon: "1" },
+  ...keys.traders.map((k, i) => ({ a: new Actor(`trader${i + 1}`, k), mon: "0.8" })),
 ];
 console.log("Deployer MON:", formatEther(await pc.getBalance({ address: deployer.address })));
 

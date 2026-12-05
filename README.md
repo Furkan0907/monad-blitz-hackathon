@@ -5,7 +5,10 @@ Kısa bir turdaki bütün alım–satım emirleri **tek ve aynı fiyattan** eşl
 
 > Monad Blitz Ankara · 5 Aralık 2026 · Tüm kod etkinlik sırasında yazıldı.
 
-- **Canlı demo:** _VERCEL_LINKI_ (web/ klasörü)
+- **Canlı demo:** https://monad-blitz-hackathon-jet.vercel.app (web/ klasörü). Cüzdan gerekmez: **Kalkan KAPALI / AÇIK** modları arasında geçip
+  "▶ Çalıştır" butonlarına basın. Sunucu tarafındaki `web/api/demo.ts`, üç testnet demo hesabıyla (bot, kurban, piyasa yapıcı)
+  gerçek işlemleri gönderir; sonuç ve "kurtarılan para" canlı görünür. Demo hesaplarının anahtarları yalnızca Vercel ortam
+  değişkenlerinde durur (`BOT_KEY`, `VICTIM_KEY`, `MAKER_KEY`), tarayıcıya gönderilmez.
 - **Ağ:** Monad Testnet (chainId 10143)
 
 ---
