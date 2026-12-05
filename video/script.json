@@ -1,0 +1,22 @@
+[
+  {
+    "id": "s1",
+    "target": 30,
+    "text": "Merkeziyetsiz borsalarda insanlar her gün, farkında olmadan para kaybediyor. Sebebi sandviç saldırısı. Bot, sizin takasınızı görür. Önünüze bir alım koyup fiyatı yükseltir. Siz şişmiş fiyattan alırsınız, bot da hemen arkanızdan satıp farkı cebine koyar. Sorunun kökü sıralama. İşlemler sırayla yürüdüğü için, sırayı kim tutarsa o kazanır. Sandviç Kalkanı, bu sıra avantajını ortadan kaldırıyor."
+  },
+  {
+    "id": "s2",
+    "target": 25,
+    "text": "Önce kalkan kapalıyken bakalım. Kurban, bin dolarlık bir alım yapıyor, yüzde iki fiyat kayması payıyla. Butona basınca Monad testnetinde üç gerçek işlem gidiyor. Bot önden alıyor, kurban şişmiş fiyattan alıyor, bot arkadan satıyor. Sonuç: kurban yaklaşık on dolar kaybediyor, neredeyse aynı parayı da bot kazanıyor."
+  },
+  {
+    "id": "s3",
+    "target": 25,
+    "text": "Şimdi kalkanı açıyoruz. Aynı emirler bu kez, kırk blokluk tek bir tura giriyor. Tur kapanınca kontrat, yirmi bir fiyat basamağını zincirde tarıyor ve herkesi tek bir fiyattan eşleştiriyor: bir dolar. Bot, aldığı fiyattan satmak zorunda kalıyor. Kurbanın kaybı sıfır, botun kârı sıfır."
+  },
+  {
+    "id": "s4",
+    "target": 10,
+    "text": "Eşleştirme tamamen zincirde, aracı yok. Monad'ın hızlı blokları sayesinde tur sadece saniyeler sürüyor. Sandviç Kalkanı: herkese tek fiyat, botlara sıfır kâr."
+  }
+]

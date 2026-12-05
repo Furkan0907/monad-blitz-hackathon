@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+html,body{margin:0;width:1200px;height:630px;overflow:hidden;background:#0d0b14;font-family:"Segoe UI",Inter,Arial,sans-serif}
+</style></head><body>
+<svg width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="glow" cx="0.27" cy="0.5" r="0.55">
+      <stop offset="0" stop-color="#6e54ff" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#6e54ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shield" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8b74ff"/>
+      <stop offset="1" stop-color="#4a33d6"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#c9bdff"/>
+      <stop offset="1" stop-color="#6e54ff"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#ffffff" stroke-opacity="0.035"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="630" fill="#0d0b14"/>
+  <rect width="1200" height="630" fill="url(#grid)"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+
+  <!-- shield -->
+  <g transform="translate(325 315)">
+    <path d="M0 -215 L175 -150 V10 C175 120 95 190 0 230 C-95 190 -175 120 -175 10 V-150 Z" fill="url(#rim)"/>
+    <path d="M0 -195 L157 -137 V10 C157 110 85 172 0 208 C-85 172 -157 110 -157 10 V-137 Z" fill="url(#shield)"/>
+    <!-- sandwich -->
+    <g transform="translate(0 0)">
+      <!-- top bun -->
+      <path d="M-100 -40 C-100 -105 100 -105 100 -40 Z" fill="#f2b45a"/>
+      <ellipse cx="-40" cy="-68" rx="6" ry="3" fill="#fff3d6"/>
+      <ellipse cx="0" cy="-78" rx="6" ry="3" fill="#fff3d6"/>
+      <ellipse cx="40" cy="-68" rx="6" ry="3" fill="#fff3d6"/>
+      <!-- lettuce -->
+      <path d="M-108 -38 q13 18 27 0 q13 18 27 0 q13 18 27 0 q13 18 27 0 q13 18 27 0 q13 18 27 0 q13 18 27 0 q13 18 27 0 v12 h-216 z" fill="#22c55e"/>
+      <!-- tomato / patty -->
+      <rect x="-104" y="-22" width="208" height="20" rx="10" fill="#ef4f5f"/>
+      <rect x="-100" y="0" width="200" height="22" rx="11" fill="#7a4a2c"/>
+      <!-- bottom bun -->
+      <path d="M-100 26 H100 C100 58 -100 58 -100 26 Z" fill="#e39f45"/>
+    </g>
+    <!-- equal-price bar -->
+    <rect x="-118" y="88" width="236" height="44" rx="22" fill="#0d0b14" fill-opacity="0.55"/>
+    <text x="0" y="119" text-anchor="middle" font-size="26" font-weight="800" fill="#4ade80" font-family="Consolas,monospace">= $1.00</text>
+  </g>
+
+  <!-- text -->
+  <g font-family="Segoe UI, Inter, Arial, sans-serif">
+    <text x="575" y="245" font-size="86" font-weight="800" fill="#ece9f5">Sandviç</text>
+    <text x="575" y="335" font-size="86" font-weight="800" fill="#8b74ff">Kalkanı</text>
+    <text x="578" y="392" font-size="27" fill="#bdb6d6">Sandwich bots get <tspan fill="#4ade80" font-weight="700">$0</tspan> — one price for everyone</text>
+    <g transform="translate(578 430)">
+      <rect width="186" height="40" rx="20" fill="#6e54ff"/>
+      <text x="93" y="27" text-anchor="middle" font-size="19" font-weight="700" fill="#fff">Monad Testnet</text>
+      <rect x="200" width="250" height="40" rx="20" fill="none" stroke="#3a3350" stroke-width="2"/>
+      <text x="325" y="27" text-anchor="middle" font-size="19" fill="#bdb6d6">On-chain batch auction</text>
+    </g>
+  </g>
+</svg>
+</body></html>

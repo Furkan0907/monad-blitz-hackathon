@@ -1,0 +1,1 @@
+Eşleştirme tamamen zincirde, aracı yok. Monad'ın hızlı blokları sayesinde tur sadece saniyeler sürüyor. Sandviç Kalkanı: herkese tek fiyat, botlara sıfır kâr.

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+html,body{margin:0;width:1280px;height:720px;overflow:hidden;background:#0d0b14;color:#ece9f5;font-family:"Segoe UI",Inter,Arial,sans-serif}
+body{background-image:linear-gradient(#ffffff09 1px,transparent 1px),linear-gradient(90deg,#ffffff09 1px,transparent 1px);background-size:40px 40px}
+.s{display:none;width:1280px;height:720px;padding:70px 80px;position:relative}
+.s.on{display:flex;flex-direction:column;justify-content:center}
+.glow{position:absolute;inset:0;background:radial-gradient(circle at 50% 40%,#6e54ff33,transparent 60%);pointer-events:none}
+h1{font-size:58px;margin:0 0 14px;font-weight:800;line-height:1.15}
+h2{font-size:26px;margin:0 0 40px;color:#bdb6d6;font-weight:400}
+.bad{color:#ff5a6a}.good{color:#4ade80}.pur{color:#8b74ff}
+.row{display:flex;align-items:center;gap:22px;justify-content:center}
+.card{flex:1;border-radius:18px;padding:26px 20px;text-align:center;border:2px solid #3a3350;background:#16131f}
+.card .n{font-size:15px;letter-spacing:.12em;color:#8d86a8;margin-bottom:10px}
+.card .e{font-size:58px;line-height:1}
+.card .t{font-size:26px;font-weight:700;margin-top:12px}
+.card .d{font-size:18px;color:#a9a2c4;margin-top:6px}
+.card.r{border-color:#ff5a6a;background:#2a1219}.card.y{border-color:#f5b942;background:#2a2212}
+.arrow{font-size:40px;color:#6b6585}
+.res{display:flex;gap:26px;margin-top:40px;justify-content:center}
+.big{border-radius:16px;padding:18px 36px;font-family:Consolas,monospace;font-size:44px;font-weight:700;background:#16131f;border:2px solid #3a3350;text-align:center}
+.big small{display:block;font-family:"Segoe UI",sans-serif;font-size:17px;font-weight:400;color:#a9a2c4;margin-bottom:4px}
+.basket{border:3px dashed #6e54ff;border-radius:20px;padding:26px;display:grid;grid-template-columns:auto auto;gap:14px;background:#6e54ff14;flex:none}
+.chip{border-radius:999px;padding:12px 22px;font-size:24px;font-weight:600;border:2px solid}
+.chip.b{border-color:#22c55e;background:#22c55e1a}.chip.sell{border-color:#ff5a6a;background:#ff5a6a1a}
+.stamp{border:4px solid #4ade80;border-radius:22px;padding:22px 36px;text-align:center;background:#4ade8014}
+.stamp b{display:block;font-family:Consolas,monospace;font-size:64px;color:#4ade80}
+.stamp span{font-size:20px;color:#bdb6d6}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin:10px 0 36px}
+.col{border-radius:18px;padding:26px 32px;background:#16131f;border:2px solid}
+.col.r{border-color:#ff5a6a}.col.g{border-color:#4ade80}
+.col h3{margin:0 0 14px;font-size:26px}
+.col div{display:flex;justify-content:space-between;font-size:24px;margin:8px 0;color:#bdb6d6}
+.col div b{font-family:Consolas,monospace;font-size:30px}
+.foot{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+.pill{border-radius:999px;padding:10px 22px;font-size:20px;border:2px solid #3a3350;color:#bdb6d6}
+.pill.p{background:#6e54ff;border-color:#6e54ff;color:#fff;font-weight:700}
+.link{display:flex;align-items:center;gap:18px;border:2px solid #3a3350;background:#16131f;border-radius:16px;padding:14px 22px;margin-top:14px;font-family:Consolas,monospace;font-size:26px;color:#ece9f5}
+.link small{display:block;font-family:"Segoe UI",sans-serif;font-size:16px;color:#8d86a8;margin-bottom:2px}
+.link .ic{width:46px;height:46px;border-radius:12px;background:#22c55e;color:#0d0b14;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;flex:none}
+.link .ic.gh{background:#6e54ff;color:#fff}
+</style></head><body>
+
+<section class="s" id="problem"><div class="glow"></div>
+  <h1>Sandviç saldırısı: <span class="bad">sırayı tutan kazanır</span></h1>
+  <h2>Normal AMM'de işlemler sırayla yürür. Bot kurbanın takasını görür ve onu ortasına alır.</h2>
+  <div class="row">
+    <div class="card r"><div class="n">1. SIRA</div><div class="e">🤖</div><div class="t">Bot önden ALIR</div><div class="d">fiyatı yukarı iter</div></div>
+    <div class="arrow">→</div>
+    <div class="card y"><div class="n">2. SIRA</div><div class="e">🙂</div><div class="t">Kurban ALIR</div><div class="d">şişmiş fiyattan öder</div></div>
+    <div class="arrow">→</div>
+    <div class="card r"><div class="n">3. SIRA</div><div class="e">🤖</div><div class="t">Bot arkadan SATAR</div><div class="d">farkı cebe koyar</div></div>
+  </div>
+  <div class="res">
+    <div class="big bad"><small>kurbanın kaybı (1000 $ takas)</small>−$9.88</div>
+    <div class="big bad"><small>botun kârı</small>+$9.97</div>
+  </div>
+</section>
+
+<section class="s" id="solution"><div class="glow"></div>
+  <h1>Sandviç Kalkanı: <span class="good">sıra avantajı yok</span></h1>
+  <h2>Emirler kısa bir turda toplanır. Tur kapanınca kontrat herkesi zincirde <b>tek ve aynı fiyattan</b> eşleştirir.</h2>
+  <div class="row">
+    <div class="basket">
+      <span class="chip b">🤖 Bot AL 500</span><span class="chip b">🙂 Kurban AL 1000</span>
+      <span class="chip sell">🏦 Maker SAT 3000</span><span class="chip sell">🤖 Bot SAT 500</span>
+    </div>
+    <div class="arrow">→</div>
+    <div class="stamp"><span>tek fiyat</span><b>$1.00</b><span>herkes için</span></div>
+  </div>
+  <div class="foot" style="margin-top:44px">
+    <span class="pill">40 blokluk tur ≈ 10 sn</span><span class="pill">21 fiyat basamağı zincirde taranır</span><span class="pill">solver yok</span>
+  </div>
+</section>
+
+<section class="s" id="closing"><div class="glow"></div>
+  <h1 style="text-align:center">Herkese <span class="good">tek fiyat</span>. Botlara <span class="good">sıfır kâr</span>.</h1>
+  <div class="vs">
+    <div class="col r"><h3 class="bad">Normal AMM</h3><div>Kurbanın kaybı <b class="bad">−$9.88</b></div><div>Botun kârı <b class="bad">+$9.97</b></div></div>
+    <div class="col g"><h3 class="good">Sandviç Kalkanı</h3><div>Kurbanın kaybı <b class="good">$0.00</b></div><div>Botun kârı <b class="good">$0.00</b></div></div>
+  </div>
+  <div class="foot">
+    <span class="pill p">Monad Testnet</span><span class="pill">~0.3 sn blok</span><span class="pill">eşleştirme %100 zincirde</span><span class="pill">monad-blitz-hackathon-jet.vercel.app</span>
+  </div>
+</section>
+
+
+<section class="s" id="outro"><div class="glow"></div>
+  <div style="display:flex;align-items:center;gap:56px;justify-content:center">
+    <svg width="230" height="270" viewBox="-180 -220 360 455">
+      <defs>
+        <linearGradient id="sh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b74ff"/><stop offset="1" stop-color="#4a33d6"/></linearGradient>
+        <linearGradient id="rm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9bdff"/><stop offset="1" stop-color="#6e54ff"/></linearGradient>
+      </defs>
+      <path d="M0 -215 L175 -150 V10 C175 120 95 190 0 230 C-95 190 -175 120 -175 10 V-150 Z" fill="url(#rm)"/>
+      <path d="M0 -195 L157 -137 V10 C157 110 85 172 0 208 C-85 172 -157 110 -157 10 V-137 Z" fill="url(#sh)"/>
+      <path d="M-100 -40 C-100 -105 100 -105 100 -40 Z" fill="#f2b45a"/>
+      <ellipse cx="-40" cy="-68" rx="6" ry="3" fill="#fff3d6"/><ellipse cx="0" cy="-78" rx="6" ry="3" fill="#fff3d6"/><ellipse cx="40" cy="-68" rx="6" ry="3" fill="#fff3d6"/>
+      <path d="M-108 -38 q13 18 27 0 q13 18 27 0 q13 18 27 0 q13 18 27 0 q13 18 27 0 q13 18 27 0 q13 18 27 0 q13 18 27 0 v12 h-216 z" fill="#22c55e"/>
+      <rect x="-104" y="-22" width="208" height="20" rx="10" fill="#ef4f5f"/>
+      <rect x="-100" y="0" width="200" height="22" rx="11" fill="#7a4a2c"/>
+      <path d="M-100 26 H100 C100 58 -100 58 -100 26 Z" fill="#e39f45"/>
+      <rect x="-118" y="88" width="236" height="44" rx="22" fill="#0d0b14" fill-opacity="0.55"/>
+      <text x="0" y="119" text-anchor="middle" font-size="26" font-weight="800" fill="#4ade80" font-family="Consolas,monospace">= $1.00</text>
+    </svg>
+    <div>
+      <div style="font-size:72px;font-weight:800;line-height:1.05">Sandviç <span class="pur">Kalkanı</span></div>
+      <div style="font-size:30px;color:#bdb6d6;margin:14px 0 34px">Demoyu buradan <b class="good">kendiniz deneyebilirsiniz</b> — cüzdan gerekmez</div>
+      <div class="link"><span class="ic">▶</span><div><small>Canlı demo</small>monad-blitz-hackathon-jet.vercel.app</div></div>
+      <div class="link"><span class="ic gh" style="font-size:17px">&lt;/&gt;</span><div><small>Kaynak kod · GitHub</small>github.com/Furkan0907/monad-blitz-hackathon</div></div>
+    </div>
+  </div>
+</section>
+
+<script>document.getElementById(location.hash.slice(1)||"problem").classList.add("on")</script>
+</body></html>

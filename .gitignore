@@ -11,3 +11,9 @@ web/node_modules/
 web/dist/
 .accounts.local.json
 *.tsbuildinfo
+
+# video build intermediates
+video/rec-*/
+video/*_raw.mp4
+video/.edge-profile/
+video/check/

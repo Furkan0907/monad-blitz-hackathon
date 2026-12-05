@@ -1,0 +1,1 @@
+Önce kalkan kapalıyken bakalım. Kurban, bin dolarlık bir alım yapıyor, yüzde iki fiyat kayması payıyla. Butona basınca Monad testnetinde üç gerçek işlem gidiyor. Bot önden alıyor, kurban şişmiş fiyattan alıyor, bot arkadan satıyor. Sonuç: kurban yaklaşık on dolar kaybediyor, neredeyse aynı parayı da bot kazanıyor.

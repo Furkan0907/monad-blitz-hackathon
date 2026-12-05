@@ -1,0 +1,1 @@
+Şimdi kalkanı açıyoruz. Aynı emirler bu kez, kırk blokluk tek bir tura giriyor. Tur kapanınca kontrat, yirmi bir fiyat basamağını zincirde tarıyor ve herkesi tek bir fiyattan eşleştiriyor: bir dolar. Bot, aldığı fiyattan satmak zorunda kalıyor. Kurbanın kaybı sıfır, botun kârı sıfır.
