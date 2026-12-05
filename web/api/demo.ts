@@ -10,6 +10,7 @@ import {
   encodeFunctionData,
   http,
   keccak256,
+  parseAbi,
   parseEther,
   type Abi,
   type Address,
@@ -19,8 +20,6 @@ import {
 import { privateKeyToAccount } from "viem/accounts";
 import { monadTestnet as chain } from "viem/chains";
 import { sendRawTransactionSync } from "viem/actions";
-import abis from "../src/generated/abi.json";
-import dep from "../src/generated/monadTestnet.json";
 
 const RPC = process.env.MONAD_RPC_URL || "https://testnet-rpc.monad.xyz";
 const EXPLORER = "https://testnet.monadscan.com";
@@ -39,8 +38,31 @@ const throttledFetch: typeof fetch = async (input, init) => {
 };
 const transport = http(RPC, { retryCount: 4, retryDelay: 400, timeout: 25_000, fetchFn: throttledFetch });
 const pc = createPublicClient({ chain, transport, pollingInterval: 200, cacheTime: 0 });
-const ABI = abis as { token: Abi; auction: Abi; amm: Abi };
-const D = dep as { batchBlocks: number; base: Address; quote: Address; auction: Address; amm: Address };
+// Self-contained on purpose: Vercel compiles api/*.ts file-by-file, so no JSON/relative imports.
+const ABI = {
+  amm: parseAbi([
+    "function quoteBuy(uint256) view returns (uint256)",
+    "function reserveBase() view returns (uint256)",
+    "function reserveQuote() view returns (uint256)",
+    "function buyBase(uint256 quoteIn, uint256 minBaseOut) returns (uint256)",
+    "function sellBase(uint256 baseIn, uint256 minQuoteOut) returns (uint256)",
+    "event Swap(address indexed user, bool isBuy, uint256 amountIn, uint256 amountOut)",
+  ]) as Abi,
+  auction: parseAbi([
+    "function placeOrder(bool isBuy, uint8 tick, uint128 amount)",
+    "function settle(uint256 batch)",
+    "function claim(uint256 batch, bool isBuy)",
+    "function price(uint8 tick) view returns (uint256)",
+    "function results(uint256) view returns (bool settled, uint8 tick, uint256 volume, uint256 demand, uint256 supply)",
+    "function getOrder(uint256 batch, address user, bool isBuy) view returns ((uint128 amount, uint8 tick, bool exists, bool claimed))",
+    "event Claimed(uint256 indexed batch, address indexed user, bool isBuy, uint256 filled, uint256 quoteAmount, uint256 refund)",
+  ]) as Abi,
+};
+const D = {
+  batchBlocks: 40,
+  auction: "0x683a3590a6f072b903d735b2c5376f9daed8fe6c" as Address,
+  amm: "0xb47356434395f32d87c41224e7ea49487ff67ea3" as Address,
+};
 const BB = BigInt(D.batchBlocks);
 const E18 = 10n ** 18n;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -125,7 +147,7 @@ function events(receipt: TransactionReceipt, abi: Abi, eventName: string) {
   const out: any[] = [];
   for (const log of receipt.logs) {
     try {
-      const ev = decodeEventLog({ abi, data: log.data, topics: log.topics }) as any;
+      const ev = decodeEventLog({ abi, data: log.data, topics: (log as any).topics }) as any;
       if (ev.eventName === eventName) out.push(ev.args);
     } catch {}
   }
