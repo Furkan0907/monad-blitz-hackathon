@@ -53,7 +53,7 @@ function useLive() {
       }
     };
     tick();
-    const id = setInterval(tick, 1000);
+    const id = setInterval(tick, 1500);
     return () => {
       alive = false;
       clearInterval(id);
@@ -281,8 +281,16 @@ function ShieldStage({ live, blockMs, onResult }: { live: Live | null; blockMs: 
   const [closedBook, setClosedBook] = useState<{ batch: number; buys: number[]; sells: number[] } | null>(null);
 
   async function loadBook(batch: number) {
-    const [b, s] = (await pc.readContract({ address: D.auction, abi: ABI.auction, functionName: "getDepth", args: [BigInt(batch)] })) as [bigint[], bigint[]];
-    setClosedBook({ batch, buys: b.map(toNum), sells: s.map(toNum) });
+    // public RPC may 429 under load: retry so the demo batch's book stays on screen
+    for (let i = 0; i < 6; i++) {
+      try {
+        const [b, s] = (await pc.readContract({ address: D.auction, abi: ABI.auction, functionName: "getDepth", args: [BigInt(batch)] })) as [bigint[], bigint[]];
+        setClosedBook({ batch, buys: b.map(toNum), sells: s.map(toNum) });
+        return;
+      } catch {
+        await wait(700 * (i + 1));
+      }
+    }
   }
 
   async function run() {
@@ -309,7 +317,7 @@ function ShieldStage({ live, blockMs, onResult }: { live: Live | null; blockMs: 
   }
 
   // keep the demo batch's book on screen after it closes
-  const book = placed && closedBook && live && live.batch !== placed.batch ? closedBook : live;
+  const book = placed && closedBook && closedBook.batch === placed.batch && live && live.batch !== placed.batch ? closedBook : live;
   const ind = book ? clearing(book.buys, book.sells) : null;
   const left = placed && live ? Math.max(0, placed.endBlock - live.block) : null;
   const steps = [

@@ -196,3 +196,12 @@ button.primary { background: var(--purple); border-color: var(--purple); font-we
 .slider span { display: flex; justify-content: space-between; }
 .slider b { color: var(--text); }
 .slider input[type="range"] { width: 100%; accent-color: var(--purple); padding: 0; border: none; background: transparent; }
+
+/* v5: same-looking sliders in every browser */
+.slider input[type="range"] { -webkit-appearance: none; appearance: none; height: 18px; cursor: pointer; }
+.slider input[type="range"]:disabled { opacity: 0.5; cursor: default; }
+.slider input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--line); }
+.slider input[type="range"]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--line); }
+.slider input[type="range"]::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--purple); }
+.slider input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5px; border-radius: 50%; background: var(--purple); border: 2px solid var(--text); }
+.slider input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--purple); border: 2px solid var(--text); }
